@@ -128,3 +128,31 @@ test('refuses the default branch', (t) => {
   const s = setup(t)
   assert.match(s.run(['main']).stderr, /Refusing/)
 })
+
+function fetchOnlyMain(s) {
+  s.git('config', 'remote.origin.fetch', '+refs/heads/main:refs/remotes/origin/main')
+  s.git('update-ref', '-d', 'refs/remotes/origin/work')
+}
+
+test('deletes the remote branch when the clone only fetches main', (t) => {
+  const s = setup(t)
+  fetchOnlyMain(s)
+  s.git('merge', '-q', '--ff-only', 'work')
+  s.git('push', '-q', 'origin', 'main')
+  assertCleaned(s, s.run())
+})
+
+test('keeps an unmerged remote commit that the clone never fetched', (t) => {
+  const s = setup(t)
+  fetchOnlyMain(s)
+  s.git('merge', '-q', '--ff-only', 'work')
+  s.git('push', '-q', 'origin', 'main')
+  const other = join(s.repo, '..', 'other')
+  s.git('clone', '-q', '-b', 'work', join(s.repo, '..', 'origin.git'), other)
+  s.commit('c.txt', 'c\n', other)
+  s.git('-C', other, 'push', '-q', 'origin', 'work')
+  const run = s.run()
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /Kept origin\/work/)
+  assert.equal(s.remoteHasWork(), true)
+})

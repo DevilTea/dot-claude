@@ -20,6 +20,12 @@ const git = (...args) => {
 }
 const revision = ref => tryGit('rev-parse', '--verify', '--quiet', `${ref}^{commit}`).stdout.trim()
 
+function fetchRemoteTip(name) {
+  const tip = git('ls-remote', 'origin', `refs/heads/${name}`).split(/\s/)[0]
+  if (tip) git('fetch', '--quiet', 'origin', `refs/heads/${name}`)
+  return tip
+}
+
 function contains(target, tip) {
   if (!target) return false
   if (tryGit('merge-base', '--is-ancestor', tip, target).status === 0) return true
@@ -55,9 +61,9 @@ if (!target) fail('Cannot determine the target branch; pass --into <target>.')
 if ([target, defaultBranch, 'main', 'master'].includes(branch)) fail(`Refusing to delete ${branch}.`)
 
 const localTarget = revision(`refs/heads/${target}`)
-const remoteTarget = revision(`refs/remotes/origin/${target}`)
+const remoteTarget = hasOrigin ? fetchRemoteTip(target) : ''
 const localTip = revision(`refs/heads/${branch}`)
-const remoteTip = revision(`refs/remotes/origin/${branch}`)
+const remoteTip = hasOrigin ? fetchRemoteTip(branch) : ''
 if (!localTip && !remoteTip) fail(`Branch ${branch} does not exist.`)
 
 if (localTip) {
