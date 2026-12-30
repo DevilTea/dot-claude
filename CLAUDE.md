@@ -49,6 +49,7 @@
 - Minimal diff、YAGNI。未經授權不改 public API、持久資料語意、安全性、error handling 和 accessibility。
 - 預設不寫註解。例外：外部依賴、平台或協定的特殊行為（附連結）、public API contract、license、工具 directive。自己的程式碼需要解釋時，改用命名、型別、測試或 lint；做不到就在回報中說明。不寫任務或決策編號。修改時刪除因此過期的註解，不主動清理無關的註解。
 - 腳本優先用 Node.js 和 shell，不主動引入 Python。
-- 用 test、typecheck、lint、build 驗證，程度和風險相稱，目視不能取代。改到有測試覆蓋的行為時更新 regression test，並說明沒驗證到的部分。重複失敗時換假設，不原樣重試。
+- 用 test、typecheck、lint、build 驗證，程度和風險相稱，目視不能取代。改到有測試覆蓋的行為時更新 regression test，並說明沒驗證到的部分。
+- 同一前提下的修法失敗兩次，就停止修改：寫出共同的 premise，找一個 premise 為假時結果會不同的觀察來測試，再決定下一個修法。
 - 會反覆調整的 UI 行為（尺寸、置中、例外情況），先寫成一條規則請使用者確認再實作。
 - Code review 預設 read-only，優先回報 correctness、security、regression 和缺漏測試，附上證據。
