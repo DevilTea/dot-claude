@@ -24,6 +24,13 @@ dot-claude/
 
 公司的內容不要寫進這個 repo。
 
+## 手動執行的 skill
+
+| 指令 | 用途 |
+| --- | --- |
+| `/correct` | 找出 agent 在某個 repository 重複犯的錯，改用型別、lint 或測試擋下 |
+| `/reframe <描述>` | 替正在做的東西找出專業術語，附來源並重寫描述 |
+
 ## Hooks
 
 | 檔案 | 檢查 |
