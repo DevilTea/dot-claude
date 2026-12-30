@@ -18,5 +18,29 @@
     ]
   },
   "autoUpdatesChannel": "stable",
-  "theme": "dark-daltonized"
+  "theme": "dark-daltonized",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/dot-claude/hooks/git-no-verify.mjs",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/dot-claude/hooks/agent-model.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
 }
