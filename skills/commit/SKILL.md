@@ -9,7 +9,7 @@ Commit 是一份永久、可審查的聲明，表示這個變更是刻意的而�
 
 ## 不適用的情況
 
-- 目前在預設分支上：先開工作分支再 commit，除非使用者明確要求直接 commit 到預設分支。在工作分支上不必等使用者要求，完成一個驗證過的邏輯變更就可以 commit。
+- 目前在預設分支上：先開工作分支再 commit，hook 會擋下。使用者明確要求直接 commit 到預設分支時，用 `git -c dot-claude.allowDefaultBranchCommits=true commit`。在工作分支上不必等使用者要求，完成一個驗證過的邏輯變更就可以 commit。
 - 要 amend 或改寫歷史：這需要使用者明確指示，不在這份流程的範圍內。
 
 ## 步驟

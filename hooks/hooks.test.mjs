@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { test } from 'node:test'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-function decide(script, toolInput) {
+function decide(script, toolInput, cwd) {
   const path = fileURLToPath(new URL(script, import.meta.url))
-  const run = spawnSync(process.execPath, [path], { input: JSON.stringify({ tool_input: toolInput }), encoding: 'utf8' })
+  const run = spawnSync(process.execPath, [path], { input: JSON.stringify({ tool_input: toolInput, cwd }), encoding: 'utf8' })
   assert.equal(run.status, 0, run.stderr)
   return run.stdout ? JSON.parse(run.stdout).hookSpecificOutput.permissionDecision : 'pass'
 }
@@ -43,8 +46,8 @@ const allowed = [
   'echo git commit -n',
   'git push --no-verify',
 ]
-for (const command of denied) test(`denies: ${command}`, () => assert.equal(decide('git-no-verify.mjs', { command }), 'deny'))
-for (const command of allowed) test(`passes: ${command}`, () => assert.equal(decide('git-no-verify.mjs', { command }), 'pass'))
+for (const command of denied) test(`denies: ${command}`, () => assert.equal(decide('git-commit.mjs', { command }), 'deny'))
+for (const command of allowed) test(`passes: ${command}`, () => assert.equal(decide('git-commit.mjs', { command }), 'pass'))
 
 for (const [input, expected] of [
   [{ prompt: 'x' }, 'deny'],
@@ -55,3 +58,49 @@ for (const [input, expected] of [
   [{ model: 'fable' }, 'ask'],
   [{ model: 'sonnet' }, 'ask'],
 ]) test(`agent ${JSON.stringify(input)} → ${expected}`, () => assert.equal(decide('agent-model.mjs', input), expected))
+
+function git(cwd, ...args) {
+  const run = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd, encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+}
+
+function createRepository(parent, branch) {
+  const path = mkdtempSync(join(parent, '.test-repo-'))
+  after(() => rmSync(path, { recursive: true, force: true }))
+  git(path, 'init', '-q', '-b', branch)
+  return path
+}
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+const empty = createRepository(here, 'main')
+const temporary = createRepository(tmpdir(), 'main')
+const onMain = createRepository(here, 'main')
+const onTrunk = createRepository(here, 'trunk')
+for (const path of [temporary, onMain, onTrunk]) git(path, 'commit', '-q', '--allow-empty', '-m', 'init')
+git(onMain, 'branch', 'work')
+git(onTrunk, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD')
+git(onTrunk, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
+const onWork = createRepository(here, 'work')
+git(onWork, 'commit', '-q', '--allow-empty', '-m', 'init')
+const merging = createRepository(here, 'main')
+git(merging, 'commit', '-q', '--allow-empty', '-m', 'init')
+writeFileSync(join(merging, '.git/MERGE_HEAD'), readFileSync(join(merging, '.git/refs/heads/main')))
+
+for (const [name, cwd, command, expected] of [
+  ['main', onMain, 'git commit -m x', 'deny'],
+  ['remote default branch', onTrunk, 'git commit -m x', 'deny'],
+  ['git -C', here, 'git -C ' + onMain + ' commit -m x', 'deny'],
+  ['cd', here, 'cd ' + onMain + ' && git add a && git commit -m x', 'deny'],
+  ['switch back to main', onWork, 'git switch main && git commit -m x', 'deny'],
+  ['file checkout', onMain, 'git checkout README.md && git commit -m x', 'deny'],
+  ['work branch', onWork, 'git commit -m x', 'pass'],
+  ['switch -c', onMain, 'git switch -c topic && git commit -m x', 'pass'],
+  ['checkout -b', onMain, 'git checkout -b topic && git commit -m x', 'pass'],
+  ['existing branch', onMain, 'git checkout work && git commit -m x', 'pass'],
+  ['one-off opt-out', onMain, 'git -c dot-claude.allowDefaultBranchCommits=true commit -m x', 'pass'],
+  ['first commit', empty, 'git commit -m x', 'pass'],
+  ['temporary repository', temporary, 'git commit -m x', 'pass'],
+  ['merge in progress', merging, 'git commit --no-edit', 'pass'],
+  ['unresolvable directory', onMain, 'cd "$REPO" && git commit -m x', 'pass'],
+  ['other command', onMain, 'git status', 'pass'],
+]) test('default branch, ' + name + ' → ' + expected, () => assert.equal(decide('git-commit.mjs', { command }, cwd), expected))

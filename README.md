@@ -1,12 +1,13 @@
 # dot-claude
 
-個人 Claude Code 設定：一份常駐規則、少數幾個 skill、兩個 hook 和設定範例。沒有同步工具，更新只要 `git pull`。
+個人 Claude Code 設定：一份常駐規則、少數幾個 skill、兩個 hook、一個清理腳本和設定範例。沒有同步工具，更新只要 `git pull`。
 
 ```text
 dot-claude/
 ├── CLAUDE.md              共用的常駐規則
 ├── skills/                共用的 skill
 ├── hooks/                 強制檢查的規則和測試
+├── scripts/               agent 執行的固定流程和測試
 ├── settings.example.json  設定範例，手動抄到各台電腦
 └── README.md
 ```
@@ -27,14 +28,22 @@ dot-claude/
 
 | 檔案 | 檢查 |
 | --- | --- |
-| `git-no-verify.mjs` | 擋下 `git commit --no-verify` 和 `-n` |
+| `git-commit.mjs` | 擋下 `git commit --no-verify` 和 `-n`；擋下在預設分支上 commit |
 | `agent-model.mjs` | 委派沒指定 `model` 就擋下，指定 `fable` 或 Sonnet 時先詢問 |
 
 需要 Node.js，而且 Claude Code 的 `PATH` 找得到 `node`；找不到時 hook 不會生效，指令照常執行。修改後執行測試：
 
 ```bash
-node --test hooks/hooks.test.mjs
+node --test hooks/hooks.test.mjs scripts/cleanup-merged.test.mjs
 ```
+
+預設分支的檢查會放行新 repo 的第一個 commit、進行中的 merge，以及系統暫存目錄裡的 repo。要讓某個 repo 直接 commit 到預設分支，在該 repo 執行 `git config dot-claude.allowDefaultBranchCommits true`。
+
+Hook 只防習慣性的錯誤，不檢查 git alias、腳本檔內容或 `core.hooksPath` 覆寫。
+
+## 清理腳本
+
+`scripts/cleanup-merged.mjs <branch> [--into <target>]` 確認分支內容都已進入目標分支（包含 squash merge），再刪除它的 worktree、本機分支和 `origin` 上的分支。內容沒有完全 merge、worktree 被鎖定，或 worktree 裡有未提交或無法重建的檔案（例如 `.env`）時，不刪除並列出原因。
 
 ## 安裝
 
