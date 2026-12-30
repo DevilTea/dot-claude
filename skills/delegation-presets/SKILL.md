@@ -7,11 +7,18 @@ description: Claude Code subagent 和 workflow 的委派預設（delegate, subag
 
 選出符合委派單位的預設，套用它的所有欄位。使用者或專案對 model、effort、agent type 的明確指示永遠優先。
 
-模型分級的硬規則（`fable` 只作為主 session、一律明確設定 `model`、不用 Sonnet）寫在常駐規則 `CLAUDE.md` 裡，這裡只補充細節：
+## 何時委派
 
+- 只有在獨立工作、context 隔離或平行化能抵銷協調成本時才委派；小改動或緊密耦合的修改自己做。給 subagent 的 brief 要寫清楚目標、相關 context、限制和預期回報。採用它的發現，沒有新證據就不要重查一次。
+
+## 模型分級
+
+`fable` 的用途寫在常駐規則 `CLAUDE.md` 裡，不能作為委派單位。
+
+- **一律明確設定 `model`。** 沒有指定時會繼承主 session 的模型，從 `fable` session 派出的整批 fan-out 就會全部用 `fable` 執行。`Agent` 呼叫由 `hooks/agent-model.mjs` 檢查：沒指定會被擋下，指定 `fable` 或 Sonnet 會先問使用者。Workflow 裡的 `agent()` 不經過這個檢查，要自己確認。
 - **Opus 是主力。** 依任務調整 effort，不要改用比較快的模型；便宜的模型如果需要額外修正，總成本反而更高。
 - **Haiku 只做低判斷的搜尋和回報**：找檔案、符號、字串和設定，並引用找到的內容。需要判斷是不是 bug、哪個設計比較好，或該改什麼的單位，都不交給 Haiku。
-- 不使用把模型固定為 Sonnet 的 custom agent type（例如 `sonnet-high`）。
+- 不使用 Sonnet，也不使用把模型固定為 Sonnet 的 custom agent type（例如 `sonnet-high`）。
 - `effort` 也一律明確設定，只有 Haiku 單位可以不設。
 
 ## 預設一覽
