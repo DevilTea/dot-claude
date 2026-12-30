@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Git commit 的 SOP（commit, stage, commit message）。使用者要求 commit、完成的工作需要提交，或任何準備建立 commit 的時候都要使用。涵蓋 staging 規範（不盲目 add -A）、掃描 secret 和除錯殘留、拆分不相關的變更，以及 commit message 慣例。沒有照這份流程就不要執行 git commit。
+description: Git commit 的 SOP（commit, stage, commit message）。使用者要求 commit、在工作分支上完成一個可獨立說明的變更，或任何準備建立 commit 的時候都要使用。涵蓋 staging 規範（不盲目 add -A）、掃描 secret 和除錯殘留、拆分不相關的變更，以及 commit message 慣例。沒有照這份流程就不要執行 git commit。
 ---
 
 # Commit
@@ -9,7 +9,7 @@ Commit 是一份永久、可審查的聲明，表示這個變更是刻意的而�
 
 ## 不適用的情況
 
-- 使用者沒有要求 commit，工作也不需要 commit：不要主動 commit。
+- 目前在預設分支上：先開工作分支再 commit，除非使用者明確要求直接 commit 到預設分支。在工作分支上不必等使用者要求，完成一個驗證過的邏輯變更就可以 commit。
 - 要 amend 或改寫歷史：這需要使用者明確指示，不在這份流程的範圍內。
 
 ## 步驟
@@ -30,7 +30,7 @@ Commit 是一份永久、可審查的聲明，表示這個變更是刻意的而�
 
 ## 硬規則
 
-- 除非使用者在這個 session 裡明確要求，否則不要 `git push`、`git push --force`、amend，也不要 rebase 已經發布的 commit。
+- 除非使用者在這個 session 裡明確要求，否則不要 `git push`、`git push --force`、merge、部署、amend，也不要 rebase 已經發布的 commit。
 - 已經 staged、但你沒有審查過的不相關變更，不要直接疊上去 commit；先 unstage 或先審查。
 - 不要用 `git commit --no-verify` 繞過失敗的 hook。hook 失敗就是檢查失敗，要寫進回報。
 - pre-commit hook 修改了檔案時，先檢查修改內容，重新 stage 後再 commit，不要跟 hook 對抗。
