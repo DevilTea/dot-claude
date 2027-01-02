@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -65,32 +65,32 @@ function git(cwd, ...args) {
 }
 
 function createRepository(parent, branch) {
-  const path = mkdtempSync(join(parent, '.test-repo-'))
+  const path = mkdtempSync(join(parent, '.dot-claude-test-'))
   after(() => rmSync(path, { recursive: true, force: true }))
   git(path, 'init', '-q', '-b', branch)
   return path
 }
 
-const here = fileURLToPath(new URL('.', import.meta.url))
-const empty = createRepository(here, 'main')
+const outsideTemporary = homedir()
+const empty = createRepository(outsideTemporary, 'main')
 const temporary = createRepository(tmpdir(), 'main')
-const onMain = createRepository(here, 'main')
-const onTrunk = createRepository(here, 'trunk')
+const onMain = createRepository(outsideTemporary, 'main')
+const onTrunk = createRepository(outsideTemporary, 'trunk')
 for (const path of [temporary, onMain, onTrunk]) git(path, 'commit', '-q', '--allow-empty', '-m', 'init')
 git(onMain, 'branch', 'work')
 git(onTrunk, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD')
 git(onTrunk, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
-const onWork = createRepository(here, 'work')
+const onWork = createRepository(outsideTemporary, 'work')
 git(onWork, 'commit', '-q', '--allow-empty', '-m', 'init')
-const merging = createRepository(here, 'main')
+const merging = createRepository(outsideTemporary, 'main')
 git(merging, 'commit', '-q', '--allow-empty', '-m', 'init')
 writeFileSync(join(merging, '.git/MERGE_HEAD'), readFileSync(join(merging, '.git/refs/heads/main')))
 
 for (const [name, cwd, command, expected] of [
   ['main', onMain, 'git commit -m x', 'deny'],
   ['remote default branch', onTrunk, 'git commit -m x', 'deny'],
-  ['git -C', here, 'git -C ' + onMain + ' commit -m x', 'deny'],
-  ['cd', here, 'cd ' + onMain + ' && git add a && git commit -m x', 'deny'],
+  ['git -C', outsideTemporary, 'git -C ' + onMain + ' commit -m x', 'deny'],
+  ['cd', outsideTemporary, 'cd ' + onMain + ' && git add a && git commit -m x', 'deny'],
   ['switch back to main', onWork, 'git switch main && git commit -m x', 'deny'],
   ['file checkout', onMain, 'git checkout README.md && git commit -m x', 'deny'],
   ['work branch', onWork, 'git commit -m x', 'pass'],
