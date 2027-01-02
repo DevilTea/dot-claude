@@ -19,7 +19,7 @@ description: Claude Code subagent 和 workflow 的委派預設（delegate, subag
 - **Opus 是主力。** 依任務調整 effort，不要改用比較快的模型；便宜的模型如果需要額外修正，總成本反而更高。
 - **Haiku 只做低判斷的搜尋和回報**：找檔案、符號、字串和設定，並引用找到的內容。需要判斷是不是 bug、哪個設計比較好，或該改什麼的單位，都不交給 Haiku。
 - 不使用 Sonnet，也不使用把模型固定為 Sonnet 的 custom agent type（例如 `sonnet-high`）。
-- `effort` 也一律明確設定，只有 Haiku 單位可以不設。
+- `effort` 也一律明確設定，只有 Haiku 單位可以不設；`Agent` 呼叫同樣由 hook 擋下。
 
 ## 預設一覽
 
