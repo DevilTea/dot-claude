@@ -16,6 +16,9 @@ const COMMIT_VALUE_OPTIONS = new Set([
 const OPT_OUT = 'dot-claude.allowDefaultBranchCommits'
 const NO_VERIFY = 'git commit --no-verify / -n skips the repository checks. Commit without it; if a hook fails, fix what it reports, or show the user the output and let them decide.'
 
+const ENTER_SUBSHELL = Symbol('enter subshell')
+const LEAVE_SUBSHELL = Symbol('leave subshell')
+
 const basename = word => word.split('/').pop()
 
 function stripHeredocs(command) {
@@ -36,6 +39,7 @@ function splitCommands(source) {
   const commands = []
   let words = []
   let word = null
+  let inBackticks = false
   const endWord = () => { if (word !== null) words.push(word); word = null }
   const endCommand = () => { endWord(); if (words.length) commands.push(words); words = [] }
 
@@ -60,7 +64,12 @@ function splitCommands(source) {
       while (i + 1 < source.length && source[i + 1] !== '\n') i++
     }
     else if (char === '&' && (source[i - 1] === '>' || source[i + 1] === '>')) word = (word ?? '') + char
-    else if (';&|()`\n'.includes(char)) endCommand()
+    else if (';&|()`\n'.includes(char)) {
+      endCommand()
+      if (char === '`') inBackticks = !inBackticks
+      if (char === '(' || (char === '`' && inBackticks)) commands.push(ENTER_SUBSHELL)
+      else if (char === ')' || char === '`') commands.push(LEAVE_SUBSHELL)
+    }
     else if (/\s/.test(char)) endWord()
     else word = (word ?? '') + char
   }
@@ -102,13 +111,28 @@ function resolveDirectory(cwd, path) {
   return resolve(cwd, path.replace(/^~(?=\/|$)/, homedir()))
 }
 
+function currentBranch(state, cwd) {
+  return state.branches.has(cwd) ? state.branches.get(cwd) : git(cwd, 'symbolic-ref', '--short', 'HEAD')
+}
+
+function setBranch(state, cwd, branch) {
+  state.previousBranches.set(cwd, currentBranch(state, cwd))
+  state.branches.set(cwd, branch)
+}
+
+function previousBranch(state, cwd) {
+  if (state.previousBranches.has(cwd)) return state.previousBranches.get(cwd)
+  return git(cwd, 'rev-parse', '--abbrev-ref', '@{-1}')
+}
+
 function trackSwitch(state, cwd, subcommand, args) {
   const create = args.findIndex(arg => /^(?:-[cCbB]|--create|--force-create|--orphan)$/.test(arg))
-  if (create >= 0) return state.branches.set(cwd, args[create + 1])
+  if (create >= 0) return setBranch(state, cwd, args[create + 1])
   if (args.includes('--')) return
-  if (args.includes('--detach') || args.includes('-')) return state.branches.set(cwd, null)
+  if (args.includes('--detach')) return setBranch(state, cwd, null)
+  if (args.includes('-')) return setBranch(state, cwd, previousBranch(state, cwd))
   const name = args.find(arg => !arg.startsWith('-'))
-  if (name && (subcommand === 'switch' || git(cwd, 'show-ref', '--verify', 'refs/heads/' + name))) state.branches.set(cwd, name)
+  if (name && (subcommand === 'switch' || git(cwd, 'show-ref', '--verify', 'refs/heads/' + name))) setBranch(state, cwd, name)
 }
 
 function defaultBranchProblem(state, cwd, configArgs) {
@@ -116,14 +140,23 @@ function defaultBranchProblem(state, cwd, configArgs) {
   if (!root || isTemporary(root) || !git(cwd, 'rev-parse', '--verify', 'HEAD')) return null
   if (git(cwd, 'rev-parse', '--verify', 'MERGE_HEAD')) return null
   if (git(cwd, ...configArgs, 'config', '--type=bool', '--get', OPT_OUT) === 'true') return null
-  const branch = state.branches.has(cwd) ? state.branches.get(cwd) : git(cwd, 'symbolic-ref', '--short', 'HEAD')
+  const branch = currentBranch(state, cwd)
   const remoteDefault = git(cwd, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD')?.replace(/^origin\//, '')
   if (!branch || !(remoteDefault ? branch === remoteDefault : ['main', 'master'].includes(branch))) return null
   return 'This commit would land on the default branch "' + branch + '". Run `git switch -c <work-branch>` first. Only if the user explicitly asked to commit here: `git -c ' + OPT_OUT + '=true commit ...`.'
 }
 
 function findProblem(command, state) {
+  const outerDirectories = []
   for (const words of splitCommands(stripHeredocs(command))) {
+    if (words === ENTER_SUBSHELL) {
+      outerDirectories.push(state.cwd)
+      continue
+    }
+    if (words === LEAVE_SUBSHELL) {
+      if (outerDirectories.length) state.cwd = outerDirectories.pop()
+      continue
+    }
     const problem = inspectWords(words, state)
     if (problem) return problem
   }
@@ -166,7 +199,7 @@ function inspectWords(words, state) {
 }
 
 const { tool_input: input, cwd } = JSON.parse(readFileSync(0, 'utf8'))
-const problem = findProblem(input?.command ?? '', { cwd: cwd ?? null, branches: new Map() })
+const problem = findProblem(input?.command ?? '', { cwd: cwd ?? null, branches: new Map(), previousBranches: new Map() })
 if (problem) {
   console.log(JSON.stringify({
     hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: problem },

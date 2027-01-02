@@ -82,6 +82,9 @@ git(onTrunk, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD')
 git(onTrunk, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
 const onWork = createRepository(outsideTemporary, 'work')
 git(onWork, 'commit', '-q', '--allow-empty', '-m', 'init')
+const switched = createRepository(outsideTemporary, 'main')
+git(switched, 'commit', '-q', '--allow-empty', '-m', 'init')
+git(switched, 'switch', '-q', '-c', 'work')
 const merging = createRepository(outsideTemporary, 'main')
 git(merging, 'commit', '-q', '--allow-empty', '-m', 'init')
 writeFileSync(join(merging, '.git/MERGE_HEAD'), readFileSync(join(merging, '.git/refs/heads/main')))
@@ -93,6 +96,16 @@ for (const [name, cwd, command, expected] of [
   ['cd', outsideTemporary, 'cd ' + onMain + ' && git add a && git commit -m x', 'deny'],
   ['switch back to main', onWork, 'git switch main && git commit -m x', 'deny'],
   ['file checkout', onMain, 'git checkout README.md && git commit -m x', 'deny'],
+  ['switch - to main', switched, 'git switch - && git commit -m x', 'deny'],
+  ['checkout - to main', switched, 'git checkout - && git commit -m x', 'deny'],
+  ['switch away and - back', onMain, 'git switch work && git switch - && git commit -m x', 'deny'],
+  ['- to work branch', switched, 'git switch main && git switch - && git commit -m x', 'pass'],
+  ['cd in subshell', onMain, '(cd /tmp && true) && git commit -m x', 'deny'],
+  ['cd in command substitution', onMain, 'X=$(cd /tmp && pwd); git commit -m x', 'deny'],
+  ['cd in backticks', onMain, 'X=`cd /tmp && pwd`; git commit -m x', 'deny'],
+  ['commit inside subshell', outsideTemporary, '(cd ' + onMain + ' && git commit -m x)', 'deny'],
+  ['switch in subshell', onMain, '(git switch work) && git commit -m x', 'pass'],
+  ['cd in group', onMain, '{ cd /tmp; } && git commit -m x', 'pass'],
   ['work branch', onWork, 'git commit -m x', 'pass'],
   ['switch -c', onMain, 'git switch -c topic && git commit -m x', 'pass'],
   ['checkout -b', onMain, 'git checkout -b topic && git commit -m x', 'pass'],
