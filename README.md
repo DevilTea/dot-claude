@@ -36,7 +36,7 @@ dot-claude/
 | 檔案 | 檢查 |
 | --- | --- |
 | `git-commit.mjs` | 擋下 `git commit --no-verify` 和 `-n`；擋下在預設分支上 commit |
-| `agent-model.mjs` | 委派沒指定 `model` 就擋下，指定 `fable` 或 Sonnet 時先詢問 |
+| `agent-model.mjs` | 委派沒指定 `model`，或非 Haiku 沒指定 `effort` 就擋下；指定 `fable` 或 Sonnet 時先詢問 |
 
 需要 Node.js，而且 Claude Code 的 `PATH` 找得到 `node`；找不到時 hook 不會生效，指令照常執行。修改後執行測試：
 

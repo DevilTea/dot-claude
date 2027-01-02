@@ -52,11 +52,13 @@ for (const command of allowed) test(`passes: ${command}`, () => assert.equal(dec
 for (const [input, expected] of [
   [{ prompt: 'x' }, 'deny'],
   [{ subagent_type: 'Explore' }, 'deny'],
-  [{ model: 'opus' }, 'pass'],
+  [{ model: 'opus' }, 'deny'],
+  [{ model: 'sonnet' }, 'deny'],
+  [{ model: 'opus', effort: 'high' }, 'pass'],
   [{ model: 'haiku', subagent_type: 'Explore' }, 'pass'],
   [{ subagent_type: 'fork' }, 'pass'],
-  [{ model: 'fable' }, 'ask'],
-  [{ model: 'sonnet' }, 'ask'],
+  [{ model: 'fable', effort: 'high' }, 'ask'],
+  [{ model: 'sonnet', effort: 'low' }, 'ask'],
 ]) test(`agent ${JSON.stringify(input)} → ${expected}`, () => assert.equal(decide('agent-model.mjs', input), expected))
 
 function git(cwd, ...args) {
